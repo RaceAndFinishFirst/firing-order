@@ -50,6 +50,11 @@ struct Biquad {
         double w = 2 * PI * f / sr, al = std::sin(w) / (2 * q), a0 = 1 + al, c = std::cos(w);
         b1 = (1 - c) / a0; b0 = b2 = b1 / 2; a1 = -2 * c / a0; a2 = (1 - al) / a0;
     }
+    void peaking(double f, double q, double db, double sr) {
+        const double A=std::pow(10.0,db/40.0), w=2*PI*f/sr, alpha=std::sin(w)/(2*q);
+        const double a0=1+alpha/A, c=-2*std::cos(w);
+        b0=(1+alpha*A)/a0; b1=c/a0; b2=(1-alpha*A)/a0; a1=c/a0; a2=(1-alpha/A)/a0;
+    }
     double run(double x) {
         double y = b0 * x + z1;
         z1 = b1 * x - a1 * y + z2;

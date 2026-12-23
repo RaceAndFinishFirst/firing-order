@@ -12,6 +12,17 @@ static std::string trim(std::string s) {
     const auto a = s.find_first_not_of(" \t\r\n");
     return a == std::string::npos ? "" : s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
 }
+// Validate a comma-separated list before applying it to an engine.
+static bool numbers(const std::string& value, std::vector<double>& out, double lo, double hi) {
+    std::istringstream in(value); std::string token;
+    if (value.empty() || value.back()==',') return false;
+    while (std::getline(in,token,',')) {
+        double x;
+        if (!number(trim(token),x,lo,hi) || out.size()>=16) return false;
+        out.push_back(x);
+    }
+    return !out.empty();
+}
 static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs, std::string& error) {
     std::ifstream f(path);
     if (!f) { error = "Cannot open profile: " + path; return false; }
@@ -39,6 +50,7 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
     }
     if (!base) return fail("base is required");
     s.name += " Custom";
+    double bore=0,stroke=0; bool litresSet=false;
     for (const auto& kv : values) {
         const auto& k = kv.first; const auto& v = kv.second;
         if (k == "base") continue;
@@ -50,6 +62,57 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         double* dest = nullptr; double lo = 0, hi = 0;
         if (k == "idle") { dest = &s.idle; lo = 500; hi = 2500; }
         else if (k == "redline") { dest = &s.redline; lo = 2000; hi = 12000; }
+        else if (k == "litres") { dest = &s.litres; lo = 0.1; hi = 30; litresSet=true; }
+        else if (k == "bore_mm") { dest = &bore; lo = 40; hi = 180; }
+        else if (k == "stroke_mm") { dest = &stroke; lo = 40; hi = 200; }
+        else if (k == "compression") { dest = &s.compression; lo = 5; hi = 20; }
+        else if (k == "breath") { dest = &s.breath; lo = 0.65; hi = 1.8; }
+        else if (k == "friction") { dest = &s.friction; lo = 0.6; hi = 2; }
+        else if (k == "evo") { dest = &s.evo; lo = 90; hi = 155; }
+        else if (k == "evc") { dest = &s.evc; lo = 345; hi = 410; }
+        else if (k == "ivo") { dest = &s.ivo; lo = 315; hi = 395; }
+        else if (k == "ivc") { dest = &s.ivc; lo = 535; hi = 635; }
+        else if (k == "burn_variation") { dest = &s.burnVar; lo = 0; hi = 0.2; }
+        else if (k == "final_drive") { dest = &s.finalDrive; lo = 2; hi = 6; }
+        else if (k == "tyre_radius") { dest = &s.tyreRadius; lo = 0.18; hi = 0.8; }
+        else if (k == "shift_time") { dest = &s.shiftTime; lo = 0.06; hi = 1.2; }
+        else if (k == "cabin_cutoff") { dest = &s.cabinCutoff; lo = 300; hi = 3000; }
+        else if (k == "cabin_direct") { dest = &s.cabinDirect; lo = 0; hi = 0.4; }
+        else if (k == "cabin_road") { dest = &s.cabinRoad; lo = 0; hi = 1; }
+        else if (k == "corner_starvation") { dest = &s.cornerStarvation; lo = 0; hi = 1; }
+        else if (k == "cabin_eq_db") {
+            std::vector<double> x; if(!numbers(v,x,-8,8)||x.size()!=s.cabinEQ.size())
+                return fail("expected 8 cabin EQ gains (-8 to +8 dB)");
+            std::copy(x.begin(),x.end(),s.cabinEQ.begin()); continue;
+        }
+        else if (k == "gear_ratios") {
+            std::vector<double> x;
+            if (s.propeller || !numbers(v,x,0.35,6) || x.size()>9 || x.size()<2)
+                return fail("expected 2-9 forward gear ratios");
+            for (size_t i=1;i<x.size();++i) if(x[i]>=x[i-1]) return fail("gear ratios must decrease");
+            s.ratios=x; s.gears=static_cast<int>(x.size()); continue;
+        }
+        else if (k == "header_lengths" || k == "cylinder_trims") {
+            std::vector<double> x;
+            if (!numbers(v,x,k=="header_lengths"?0.05:0.6,k=="header_lengths"?3.0:1.4) || x.size()!=s.cyl.size())
+                return fail("expected one value per firing event");
+            for(size_t i=0;i<x.size();++i) {
+                if(k=="header_lengths") s.cyl[i].headerLen=x[i]; else s.cyl[i].trim=x[i];
+            }
+            continue;
+        }
+        else if (k == "exhaust_lengths" || k == "exhaust_diameters" || k == "exhaust_loss_hz" || k == "exhaust_gains") {
+            std::vector<double> x;
+            double low=k=="exhaust_lengths"?0.05:k=="exhaust_diameters"?0.025:k=="exhaust_loss_hz"?500:0.65;
+            double high=k=="exhaust_lengths"?3.0:k=="exhaust_diameters"?0.30:k=="exhaust_loss_hz"?18000:0.999;
+            if(!numbers(v,x,low,high)||x.size()!=s.exhaust.size()) return fail("expected one value per exhaust section");
+            for(size_t i=0;i<x.size();++i) {
+                if(k=="exhaust_lengths") s.exhaust[i].len=x[i];
+                else if(k=="exhaust_diameters") s.exhaust[i].dia=x[i];
+                else if(k=="exhaust_loss_hz") s.exhaust[i].lossHz=x[i];
+                else s.exhaust[i].gain=x[i];
+            } continue;
+        }
         else if (k == "mass") { dest = &s.mass; lo = 100; hi = 25000; }
         else if (k == "inertia") { dest = &s.inertia; lo = 0.01; hi = 12; }
         else if (k == "exhaust_level") { dest = &s.exLevel; lo = 0; hi = 2; }
@@ -72,8 +135,20 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         } else return fail("unknown key: " + k);
         if (!number(v,*dest,lo,hi)) return fail("invalid or out-of-range " + k);
     }
+    if ((bore>0)!=(stroke>0)) return fail("bore_mm and stroke_mm must be paired");
+    if (bore>0) {
+        if (s.kind==Kind::Rotary) return fail("bore and stroke do not apply to rotaries");
+        const double litres=PI/4*bore*bore*stroke*s.cyl.size()/1e6;
+        if (litresSet && std::fabs(litres-s.litres)>0.01*s.litres) return fail("displacement conflicts with bore and stroke");
+        s.litres=litres; s.boreStroke=bore/stroke;
+    }
+    if ((!s.ratios.empty()||s.finalDrive>0||s.tyreRadius>0) && (s.ratios.empty()||s.finalDrive<=0||s.tyreRadius<=0))
+        return fail("explicit gearing requires gear_ratios, final_drive and tyre_radius");
+    if (s.kind!=Kind::FourStroke && (seen.count("evo")||seen.count("evc")||seen.count("ivo")||seen.count("ivc")))
+        return fail("custom cam timing requires a four-stroke engine");
+    if (s.evc<=s.evo||s.ivc<=s.ivo) return fail("valve close must follow opening");
     if (s.redline < 1.5 * s.idle) return fail("redline must exceed idle by at least 50%");
     for (const auto& p : specs) if (p.name == s.name) return fail("profile name already exists");
-    s.blurb = "Custom calibration from " + path;
+    s.blurb = "Custom calibration";
     specs.push_back(std::move(s)); return true;
 }

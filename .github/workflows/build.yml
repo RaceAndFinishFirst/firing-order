@@ -37,7 +37,7 @@ jobs:
         run: |
           mkdir dist
           cp "${{ matrix.file }}" LICENSE README.md dashboard.py dist/
-          cp -r profiles docs dist/
+          cp -r profiles docs examples dist/
           tar -czf "firing-order-${{ matrix.name }}.tar.gz" -C dist .
           if [ "${{ matrix.name }}" = windows ]; then
             7z a firing-order-windows.zip ./dist/* && rm firing-order-windows.tar.gz

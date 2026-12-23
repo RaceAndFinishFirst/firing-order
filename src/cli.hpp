@@ -38,6 +38,8 @@ static int usage(int code) {
               "  --list / --list-tsv                   list engines\n"
               "  --render N FILE [sec] [mic]           write engine WAV (mic 0-2)\n"
               "  --render-all DIR [sec]                write every engine\n"
+              "  --hold N RPM THROTTLE MIC WAV [sec] [fixed]  dyno render\n"
+              "  --replay N CSV WAV [mic] [fixed]     telemetry render\n"
               "  --test [N]                            check all engines or one\n"
               "  --control N                           local dashboard protocol\n"
               "  --version");
@@ -90,6 +92,20 @@ int main(int argc, char** argv) {
             if (!renderFile(specs[i],std::string(argv[a])+"/"+num+f+".wav",sec)) return 1;
         }
         return 0;
+    }
+    if(cmd=="--hold" && remaining>=5 && remaining<=7) {
+        const int n=engineIndex(argv[a]); double rp=0,t=0,m=0,sec=2;
+        if(n<0||!number(argv[a+1],rp,100,specs[n].redline*1.12)||
+           !number(argv[a+2],t,0,1)||!number(argv[a+3],m,0,2)||std::floor(m)!=m||
+           (remaining>=6&&!number(argv[a+5],sec,0.5,60))||
+           (remaining==7&&std::string(argv[a+6])!="fixed")) return invalid();
+        return holdRender(specs[n],rp,t,static_cast<int>(m),argv[a+4],sec,remaining==7)?0:1;
+    }
+    if(cmd=="--replay" && remaining>=3 && remaining<=5) {
+        const int n=engineIndex(argv[a]); double m=2;
+        if(n<0||(remaining>=4&&(!number(argv[a+3],m,0,2)||std::floor(m)!=m))||
+           (remaining==5&&std::string(argv[a+4])!="fixed")) return invalid();
+        return replayRender(specs[n],argv[a+1],argv[a+2],static_cast<int>(m),remaining==5)?0:1;
     }
     if (cmd == "--test" && remaining==0) return selfTest(specs);
     if (cmd == "--test" && remaining==1) { int n=engineIndex(argv[a]); return n<0?invalid():selfTest({specs[n]}); }

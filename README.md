@@ -1,6 +1,6 @@
 # Firing Order
 
-Twenty-one built-in engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
+Twenty-two built-in engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
 
 ![The dashboard with the Exotic V10 at 8,400 rpm](media/screenshot.png)
 
@@ -26,7 +26,7 @@ So the V8 burble comes from its firing order, and the boxer rumble from headers 
 | **Sixes, fives and fours** | Air-cooled Flat-six, Turbo Straight-six, Rally Five-cylinder, Hot Hatch Four, Boxer Four Turbo |
 | **Bikes and oddballs** | Twin-rotor Rotary, Cruiser V-twin, Superbike Four, Two-stroke Dirt Bike, Fart Engine |
 | **Heavy and airborne** | Semi-truck Diesel, Radial Aircraft, Fighter-plane V12 |
-| **Miata NB** | Miata NB1 1.8, Miata NB2 1.8 (provisional stock baselines) |
+| **Miata** | Miata NB1 1.8, Miata NB2 1.8, Miata NA 1.6 (provisional stock baselines) |
 
 ## Build
 
@@ -88,7 +88,7 @@ Create a custom variant from any built-in profile without recompiling. See
 
 ```sh
 ./firing-order --profile profiles/miata-nb-track.ini --list
-./firing-order --profile profiles/miata-nb-track.ini --render 22 nb-track.wav 30
+./firing-order --profile profiles/miata-nb-track.ini --render 23 nb-track.wav 30
 ```
 
 Fields include idle/redline, mass, inertia, header diameter, runner length,
@@ -109,9 +109,34 @@ misfires and over-rev effects. Fault settings are off by default for stock
 presets. Street, track and worn templates are starting points, not
 measurements. Desktop display and live audio devices are required.
 
+## Offline calibration and telemetry replay
+
+```sh
+./firing-order --hold 20 6500 1 2 dyno.wav 2 fixed
+./firing-order --profile profiles/miata-nb1-calibration.ini --hold 23 6500 1 2 calibrated.wav 2
+./firing-order --replay 22 examples/miata-synthetic-replay.csv replay.wav 2
+```
+
+`--hold` fixes RPM for diagnostic measurements, accepts throttle from 0 to 1,
+discards a one-second warm-up, renders a WAV, and prints average simulated
+torque/power and RMS. Use `fixed` to disable the automatic gain adjustment.
+The underlying sample limiter remains active.
+
+`--replay` accepts user-supplied, local CSV with the exact header
+`time,rpm,throttle,gear,speed_kmh`; optional `,lateral_g,fuel_fraction` enables
+replay-only starvation if the profile turns on `corner_starvation`.
+Time starts at zero (seconds), strictly increases, and adjacent rows may be
+at most one second apart. RPM, throttle, speed and optional fuel/G data are
+interpolated, gear is held until the next row. This prescribes RPM and
+vehicle speed rather than predicting them from the engine. Never confuse
+synthetic telemetry with measured vehicle logs.
+
+Additional profile keys are documented in [calibration](docs/miata-calibration.md).
+
 ## Miata calibration
 
-Engine IDs 20 and 21 are provisional stock US-market NB1 and NB2 variants.
+Engine IDs 20 and 21 are provisional stock US-market NB1 and NB2 variants;
+22 is the 1990–1993 NA 1.6 reference.
 The optional track profile is not a verified Spec Miata calibration.
 See [calibration sources and next steps](docs/miata-calibration.md) and
 [architecture and review](docs/architecture-and-review.md).

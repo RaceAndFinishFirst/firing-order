@@ -9,7 +9,7 @@ enum class Kind  { FourStroke, TwoStroke, Rotary };
 enum class Blown { None, Turbo, Roots };
 enum class Valve { None, BlowOff, Flutter };
 
-struct CylSpec  { double fireDeg; int bank; double headerLen; int header; }; // header -1 = its own
+struct CylSpec  { double fireDeg; int bank; double headerLen; int header; double trim = 1.0; }; // header -1 = its own
 struct PipeSpec { double len, dia, lossHz, gain; };                          // metres, metres, Hz, 0..1
 
 struct EngineSpec {
@@ -42,6 +42,9 @@ struct EngineSpec {
     double boostBar = 0, spool = 1.0, whistle = 1.0;
     Valve  bov = Valve::None;
 
+    double cornerStarvation = 0; // optional replay-only lateral-G / fuel model
+    double cabinCutoff = 620, cabinDirect = 0.05, cabinRoad = 0.8;
+    std::array<double,8> cabinEQ{}; // calibrated post-mix bell gains, dB
     double starvation = 0, misfire = 0, overrevHeadroom = 0; // simulation-only faults, disabled by default
     double crackle = 0.0;                        // pops on the overrun, 0..1
     double exLevel = 1, inLevel = 0.35, mechLevel = 0.18, gearWhine = 0;

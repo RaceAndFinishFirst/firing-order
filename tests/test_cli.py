@@ -18,10 +18,11 @@ def run(*args, ok=True, input=None):
 
 
 listing=run("--list-tsv").splitlines()
-assert len(listing)==21
+assert len(listing)==22
 assert listing[19].split("\t")[1]=="Miata NB1 1.8"
 assert listing[20].split("\t")[1]=="Miata NB2 1.8"
-for value in ("nan","inf","1junk","0","22"):
+assert listing[21].split("\t")[1]=="Miata NA 1.6"
+for value in ("nan","inf","1junk","0","23"):
     run("--test",value,ok=False)
 with tempfile.TemporaryDirectory() as folder:
     path=Path(folder)/"test.wav"
@@ -54,3 +55,39 @@ assert any(row[-2]=="1" for row in values)
 assert all(float(row[0]) < 7000*1.12 for row in values)
 assert "ERR invalid" in out
 print("Fuel starvation, misfire and bounded over-rev effects passed.")
+
+# Controlled dyno rendering, physical profile fields and external telemetry replay.
+with tempfile.TemporaryDirectory() as folder:
+    d=Path(folder)
+    output=d/"hold.wav"
+    summary=run("--hold","22","6500","1","2",output,"1","fixed")
+    values={k:float(v) for k,v in (part.split("=") for part in summary.split() if "=" in part)}
+    assert abs(values["rpm"]-6500)<1 and 75<values["power_kw"]<100 and values["rms"]>0
+    with wave.open(str(output)) as f:
+        assert (f.getnframes(),f.getframerate(),f.getnchannels())==(48000,48000,2)
+    run("--hold","22","nan","1","2",output,ok=False)
+    run("--hold","22","6500","1.1","2",output,ok=False)
+    profile=d/"custom.ini"
+    valid="base=Miata NA 1.6\nname=Calibration Test\nbore_mm=78\nstroke_mm=83.6\ngear_ratios=3.136,1.888,1.33,1,0.814\nfinal_drive=4.3\ntyre_radius=0.284\nheader_lengths=0.48,0.51,0.50,0.49\nexhaust_lengths=0.55,1.55,0.38,1.2\ncylinder_trims=1,1,1,1\ncorner_starvation=1\n"
+    profile.write_text(valid)
+    assert "Calibration Test" in run("--profile",profile,"--list")
+    for invalid in ("gear_ratios=1,2", "header_lengths=0.5", "cylinder_trims=0,1,1,1", "exhaust_lengths=1,2,3,9", "bore_mm=78", "bore_mm=78\nstroke_mm=83.6\nlitres=9", "cabin_eq_db=1,2", "cabin_eq_db=0,0,0,0,0,0,0,12"):
+        profile.write_text("base=Miata NA 1.6\nname=Invalid\n"+invalid+"\n")
+        run("--profile",profile,"--list",ok=False)
+    profile.write_text(valid)
+    replay=d/"replay.csv"
+    header="time,rpm,throttle,gear,speed_kmh,lateral_g,fuel_fraction"
+    replay.write_text(header+"\n0,4500,1,3,90,0,0.05\n0.5,5500,1,3,105,1.4,0.05\n1,6000,1,3,120,1.4,0.05\n1.5,5200,0.1,4,125,0,0.05\n2,5500,1,4,130,0,0.05\n")
+    output=d/"replay.wav"
+    plain=run("--replay","22",replay,output,"2")
+    fault=run("--profile",profile,"--replay","23",replay,output,"2")
+    assert "fault_cuts=0" in plain and int(fault.split("fault_cuts=")[1])>0
+    with wave.open(str(output)) as f:
+        assert f.getnframes()==96000
+    for bad in ["0,4500,1,3,90,0,0.4\n0,5000,1,3,100,0,0.4", "0,4500,2,3,90,0,0.4\n1,5000,1,3,100,0,0.4","0,4500,1,20,90,0,0.4\n1,5000,1,3,100,0,0.4"]:
+        replay.write_text(header+"\n"+bad+"\n")
+        run("--replay","22",replay,output,ok=False)
+    # Generic opt-in profiles must render without changing built-in IDs.
+    for file in ("miata-na-1992-track.ini","miata-na-wot-calibration.ini","miata-nb1-calibration.ini"):
+        assert len(run("--profile",root/"profiles"/file,"--list-tsv").splitlines())==23
+print("Fixed RPM, geometry/profile overrides, replay validation and corner-starvation checks passed.")
