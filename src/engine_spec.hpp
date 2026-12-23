@@ -37,6 +37,9 @@ struct EngineSpec {
 
     double runnerLen = 0.32, plenum = 3.0;       // metres, litres
     double ductLen = 0.45;
+    // Optional intake restrictor and approximate switched manifold compliance.
+    double intakeRestrictorMm = 0, restrictorCd = 0.8;
+    double vicsSwitchRpm = 0, vicsExtraLitres = 0;
 
     Blown  blown = Blown::None;
     double boostBar = 0, spool = 1.0, whistle = 1.0;

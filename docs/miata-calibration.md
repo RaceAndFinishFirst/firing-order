@@ -95,3 +95,45 @@ Engine- and cabin-specific fitting should stay distinct: a microphone notch
 is not evidence of an actual exhaust resonance. Calibration against cabin
 audio alone does not establish exterior accuracy. Independent holdout audio
 and measured hardware must be used for final validation.
+
+## NB1 Spec Miata development target
+
+The 1999–2000 US BP-4W is the primary race-sound target. Keep the unrestricted
+stock-physics reference (`miata-nb1-stock-physics.ini`) and restricted race
+prototype (`miata-nb1-spec-race.ini`) separate. They share the same assumed
+combustion calibration; neither replaces the original built-in engine.
+
+Documented anchors:
+- 1999 US Federal model: 140 hp at 6500 RPM; 119 lb-ft at 5500 RPM;
+  compression 9.5:1. Source: [Mazda 1999 US brochure](https://autocatalogarchive.com/wp-content/uploads/2017/04/Mazda-MX-5-1999-USA.pdf).
+  The brochure gives separate emissions-variant ratings.
+- 1999–2000 Spec Miata: nominal 38 mm restrictor and 2400 lb (1088.6 kg)
+  competition weight (without the alternate-overbore adjustment).
+  Source: [NASA Spec Miata overview](https://drivenasa.com/road-racing/spec-miata/).
+  These are simulation inputs, not advice on current rule compliance.
+- BP-4W switched intake resonance system: transition near 5250 RPM, based on
+  [Mazda service manual VICS check](https://www.trull.org/~alex/pubmirror/www.mellens.net/mazda/Mazda-Miata-1999-2001.pdf)
+  and [Haltech BP-4W documentation](https://support.haltech.com/portal/en/kb/articles/99-00-nb1-1-8l-bp-4w).
+
+New optional keys:
+- `intake_restrictor_mm` (0 for none or 15–80 mm), `restrictor_cd` (0.5–1).
+  The throttle and restrictor are represented as equivalent serial orifice
+  losses: the inverse square of the effective area is the sum of the inverse
+  squares of the two areas. This models high-flow intake restriction without
+  applying a fixed torque multiplier. The discharge coefficient is estimated.
+- `vics_switch_rpm` and `vics_extra_litres` must be set together; both zero
+  disables the model. A state with a 100-RPM hysteresis band centered at the
+  configured RPM and an 80-ms response increases effective plenum compliance.
+  This is an approximation, not a measured manifold geometry or full network
+  of switched runners. The 0.6 L compliance input is illustrative.
+
+The race exhaust/microphone gains, muffler loss, effective air flow,
+friction and timing are estimated. No measured race dyno curve is implied,
+and the simulation output is at the crank, not the wheels. The real
+race configuration varies with hardware, vehicle and recording position.
+The synthetic NB1 example uses nominal 5-speed gearing for the engaged
+sections, includes shifts and lift-off, and contains no real telemetry.
+Evaluate the same replay at microphone 0 (exterior) and 2 (cabin) before
+adjusting any sound settings. Real NB audio, measured load, and independently
+held-out reference recordings are still required to establish acoustic
+accuracy.

@@ -119,7 +119,7 @@ measurements. Desktop display and live audio devices are required.
 
 `--hold` fixes RPM for diagnostic measurements, accepts throttle from 0 to 1,
 discards a one-second warm-up, renders a WAV, and prints average simulated
-torque/power and RMS. Use `fixed` to disable the automatic gain adjustment.
+torque/power, RMS, mean manifold pressure ratio, and intake-switch state. Use `fixed` to disable the automatic gain adjustment.
 The underlying sample limiter remains active.
 
 `--replay` accepts user-supplied, local CSV with the exact header
@@ -137,7 +137,19 @@ Additional profile keys are documented in [calibration](docs/miata-calibration.m
 
 Engine IDs 20 and 21 are provisional stock US-market NB1 and NB2 variants;
 22 is the 1990–1993 NA 1.6 reference.
-The optional track profile is not a verified Spec Miata calibration.
+For the 1999–2000 NB1, load the optional
+[`miata-nb1-spec-race.ini`](profiles/miata-nb1-spec-race.ini) profile for a
+Spec Miata-inspired 38 mm intake restrictor and switched intake-resonance model,
+or [`miata-nb1-stock-physics.ini`](profiles/miata-nb1-stock-physics.ini) for
+the unrestricted comparison. Original built-in presets remain available.
+
+```sh
+./firing-order --profile profiles/miata-nb1-spec-race.ini --replay 23 examples/nb1-spec-synthetic-replay.csv nb1-race.wav 2
+```
+
+Physical dimensions and class parameters are documented; acoustic settings
+are provisional. These profiles are neither measured sound matches nor
+certifications of real-world class eligibility.
 See [calibration sources and next steps](docs/miata-calibration.md) and
 [architecture and review](docs/architecture-and-review.md).
 

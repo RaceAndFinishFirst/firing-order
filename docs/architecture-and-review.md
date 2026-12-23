@@ -5,7 +5,7 @@ internal headers. The public build remains `g++ -O2 -std=c++17 firing-order.cpp 
 There are no third-party C++ dependencies.
 
 - `dsp.hpp`, `pipes.hpp`: filters, waves, mass flow.
-- `engine_spec.hpp`, `engine.hpp`, `presets.hpp`: definitions, combustion, torque, drivetrain.
+- `engine_spec.hpp`, `engine.hpp`, `presets.hpp`: definitions, combustion, torque, drivetrain, optional serial intake restriction and switched manifold compliance.
 - `profiles.hpp`: strict text-based custom variants, based on any built-in.
 - `studio.hpp`, `auto_driver.hpp`, `wav.hpp`: microphone mix and automation/export.
 - `diagnostics.hpp`: fixed RPM dyno rendering, bounded offline CSV replay and optional corner-starvation simulation.

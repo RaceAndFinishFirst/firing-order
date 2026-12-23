@@ -79,6 +79,10 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         else if (k == "cabin_cutoff") { dest = &s.cabinCutoff; lo = 300; hi = 3000; }
         else if (k == "cabin_direct") { dest = &s.cabinDirect; lo = 0; hi = 0.4; }
         else if (k == "cabin_road") { dest = &s.cabinRoad; lo = 0; hi = 1; }
+        else if (k == "intake_restrictor_mm") { dest = &s.intakeRestrictorMm; lo = 0; hi = 80; }
+        else if (k == "restrictor_cd") { dest = &s.restrictorCd; lo = 0.5; hi = 1; }
+        else if (k == "vics_switch_rpm") { dest = &s.vicsSwitchRpm; lo = 0; hi = 12000; }
+        else if (k == "vics_extra_litres") { dest = &s.vicsExtraLitres; lo = 0; hi = 3; }
         else if (k == "corner_starvation") { dest = &s.cornerStarvation; lo = 0; hi = 1; }
         else if (k == "cabin_eq_db") {
             std::vector<double> x; if(!numbers(v,x,-8,8)||x.size()!=s.cabinEQ.size())
@@ -146,6 +150,10 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         return fail("explicit gearing requires gear_ratios, final_drive and tyre_radius");
     if (s.kind!=Kind::FourStroke && (seen.count("evo")||seen.count("evc")||seen.count("ivo")||seen.count("ivc")))
         return fail("custom cam timing requires a four-stroke engine");
+    if (s.intakeRestrictorMm>0 && s.intakeRestrictorMm<15) return fail("restrictor must be zero or at least 15 mm");
+    if ((s.vicsSwitchRpm>0)!=(s.vicsExtraLitres>0)) return fail("VICS switch RPM and extra volume must be paired");
+    if (s.vicsSwitchRpm>0 && (s.kind!=Kind::FourStroke || s.vicsSwitchRpm<=s.idle || s.vicsSwitchRpm>=s.redline))
+        return fail("VICS switch must be between idle and redline on four-stroke engines");
     if (s.evc<=s.evo||s.ivc<=s.ivo) return fail("valve close must follow opening");
     if (s.redline < 1.5 * s.idle) return fail("redline must exceed idle by at least 50%");
     for (const auto& p : specs) if (p.name == s.name) return fail("profile name already exists");
