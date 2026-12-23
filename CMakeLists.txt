@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(firing-order VERSION 1.1.0 LANGUAGES CXX)
+project(firing-order VERSION 1.2.0 LANGUAGES CXX)
 
 # The simulation needs optimisation to keep up with live audio.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -34,3 +34,8 @@ endif()
 
 enable_testing()
 add_test(NAME all_engines COMMAND firing-order --test)
+
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME cli_regressions COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.py" "$<TARGET_FILE:firing-order>")
+endif()

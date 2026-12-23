@@ -1,6 +1,6 @@
 # Firing Order
 
-Nineteen engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
+Twenty-one built-in engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
 
 ![The dashboard with the Exotic V10 at 8,400 rpm](media/screenshot.png)
 
@@ -26,10 +26,11 @@ So the V8 burble comes from its firing order, and the boxer rumble from headers 
 | **Sixes, fives and fours** | Air-cooled Flat-six, Turbo Straight-six, Rally Five-cylinder, Hot Hatch Four, Boxer Four Turbo |
 | **Bikes and oddballs** | Twin-rotor Rotary, Cruiser V-twin, Superbike Four, Two-stroke Dirt Bike, Fart Engine |
 | **Heavy and airborne** | Semi-truck Diesel, Radial Aircraft, Fighter-plane V12 |
+| **Miata NB** | Miata NB1 1.8, Miata NB2 1.8 (provisional stock baselines) |
 
 ## Build
 
-It is one source file. With CMake, on any system:
+The core is a single translation unit with modular internal headers. With CMake, on any system:
 
 ```sh
 cmake -S . -B build
@@ -82,7 +83,38 @@ In the program's folder, run `./firing-order` (just `firing-order` in the Window
 
 ## Add your own engine
 
-Copy an entry in `makeEngines()` in `firing-order.cpp` and change the numbers: firing order, displacement, pipe lengths, redline and so on. Loudness sets itself.
+Create a custom variant from any built-in profile without recompiling. See
+[`profiles/miata-nb-track.ini`](profiles/miata-nb-track.ini) for an example:
+
+```sh
+./firing-order --profile profiles/miata-nb-track.ini --list
+./firing-order --profile profiles/miata-nb-track.ini --render 22 nb-track.wav 30
+```
+
+Fields include idle/redline, mass, inertia, header diameter, runner length,
+exhaust and header length scaling, exhaust diameter scaling, exhaust/intake/
+mechanical levels, gear whine, rasp, crackle, fuel starvation, misfire, and
+bounded over-rev headroom. Each field is checked; invalid inputs fail.
+For a new cylinder layout edit `src/presets.hpp`.
+
+## Optional graphical dashboard
+
+After building, run `python dashboard.py` (Python 3 with Tkinter required).
+Or use `python dashboard.py --binary /path/to/firing-order`. The dashboard
+controls the real C++ sound engine via a local child process and offers
+engine selection, live RPM / gear / speed / power telemetry, throttle,
+brake, clutch, gearbox, ignition, microphone and volume, editable custom
+variant templates, WAV export, and simulation-only fuel starvation,
+misfires and over-rev effects. Fault settings are off by default for stock
+presets. Street, track and worn templates are starting points, not
+measurements. Desktop display and live audio devices are required.
+
+## Miata calibration
+
+Engine IDs 20 and 21 are provisional stock US-market NB1 and NB2 variants.
+The optional track profile is not a verified Spec Miata calibration.
+See [calibration sources and next steps](docs/miata-calibration.md) and
+[architecture and review](docs/architecture-and-review.md).
 
 ## How it was made
 

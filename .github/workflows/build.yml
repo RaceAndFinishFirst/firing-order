@@ -23,6 +23,9 @@ jobs:
           - { name: windows, os: windows-latest, file: build/Release/firing-order.exe }
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - name: Build
         run: |
           cmake -S . -B build
@@ -33,7 +36,8 @@ jobs:
         shell: bash
         run: |
           mkdir dist
-          cp "${{ matrix.file }}" LICENSE README.md dist/
+          cp "${{ matrix.file }}" LICENSE README.md dashboard.py dist/
+          cp -r profiles docs dist/
           tar -czf "firing-order-${{ matrix.name }}.tar.gz" -C dist .
           if [ "${{ matrix.name }}" = windows ]; then
             7z a firing-order-windows.zip ./dist/* && rm firing-order-windows.tar.gz
