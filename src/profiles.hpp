@@ -84,10 +84,15 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         else if (k == "vics_switch_rpm") { dest = &s.vicsSwitchRpm; lo = 0; hi = 12000; }
         else if (k == "vics_extra_litres") { dest = &s.vicsExtraLitres; lo = 0; hi = 3; }
         else if (k == "corner_starvation") { dest = &s.cornerStarvation; lo = 0; hi = 1; }
-        else if (k == "cabin_eq_db") {
+        else if (k == "exterior_mechanical") { dest = &s.exteriorMechanical; lo = 0; hi = 1.5; }
+        else if (k == "exterior_ground") { dest = &s.exteriorGround; lo = 0; hi = 0.6; }
+        else if (k == "exterior_wet") { dest = &s.exteriorWet; lo = 0; hi = 0.4; }
+        else if (k == "exterior_cutoff_hz") { dest = &s.exteriorCutoff; lo = 0; hi = 12000; }
+        else if (k == "cabin_eq_db" || k == "exterior_eq_db") {
             std::vector<double> x; if(!numbers(v,x,-8,8)||x.size()!=s.cabinEQ.size())
-                return fail("expected 8 cabin EQ gains (-8 to +8 dB)");
-            std::copy(x.begin(),x.end(),s.cabinEQ.begin()); continue;
+                return fail("expected 8 microphone EQ gains (-8 to +8 dB)");
+            auto& eq = k=="cabin_eq_db" ? s.cabinEQ : s.exteriorEQ;
+            std::copy(x.begin(),x.end(),eq.begin()); continue;
         }
         else if (k == "gear_ratios") {
             std::vector<double> x;
@@ -150,6 +155,7 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         return fail("explicit gearing requires gear_ratios, final_drive and tyre_radius");
     if (s.kind!=Kind::FourStroke && (seen.count("evo")||seen.count("evc")||seen.count("ivo")||seen.count("ivc")))
         return fail("custom cam timing requires a four-stroke engine");
+    if (s.exteriorCutoff>0 && s.exteriorCutoff<500) return fail("exterior cutoff must be zero or at least 500 Hz");
     if (s.intakeRestrictorMm>0 && s.intakeRestrictorMm<15) return fail("restrictor must be zero or at least 15 mm");
     if ((s.vicsSwitchRpm>0)!=(s.vicsExtraLitres>0)) return fail("VICS switch RPM and extra volume must be paired");
     if (s.vicsSwitchRpm>0 && (s.kind!=Kind::FourStroke || s.vicsSwitchRpm<=s.idle || s.vicsSwitchRpm>=s.redline))

@@ -47,6 +47,18 @@ public:
                 for(auto& channel:eq) channel[i].peaking(hz[i],1.15,eqGains[i],RATE);
             }
         }
+        if (e.spec.exteriorCutoff != exteriorCutoff) {
+            exteriorCutoff=e.spec.exteriorCutoff;
+            if(exteriorCutoff>0) for(auto& filter:exteriorLp) filter.lowpass(exteriorCutoff,0.707,RATE);
+        }
+        if (e.spec.exteriorEQ != exteriorGains) {
+            exteriorGains=e.spec.exteriorEQ; exteriorActive=false;
+            const double hz[8]={125,200,315,500,800,1250,2000,3150};
+            for(int i=0;i<8;++i) {
+                if(exteriorGains[i]!=0) exteriorActive=true;
+                for(auto& channel:exteriorEq) channel[i].peaking(hz[i],1.15,exteriorGains[i],RATE);
+            }
+        }
         const double vol = volume.load();
         for (int n = 0; n < frames; ++n) {
             for (int k = 0; k < 2; ++k) {
@@ -60,7 +72,7 @@ public:
                 for (int q = 0; q < 5; ++q) s[q] += fir[i] * hist[q][j];
             }
             double L, R, wet;
-            if (m == 0)      { L = s[0] + 0.55 * s[2] + 0.8 * s[3]; R = s[1] + 0.55 * s[2] + 0.8 * s[3]; L += 0.6 * s[4]; R += 0.6 * s[4]; wet = 0.16; }
+            if (m == 0)      { L = s[0] + 0.55 * s[2] + e.spec.exteriorMechanical * s[3]; R = s[1] + 0.55 * s[2] + e.spec.exteriorMechanical * s[3]; L += 0.6 * s[4]; R += 0.6 * s[4]; wet = e.spec.exteriorWet; }
             else if (m == 1) { double x = 1.5 * s[2] + 2.6 * s[3] + 0.3 * s[4]; L = 0.45 * exLp[0].run(s[0]) + x; R = 0.45 * exLp[1].run(s[1]) + x; wet = 0.10; }
             else {
                 double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + e.spec.cabinRoad * s[4];
@@ -69,7 +81,7 @@ public:
             }
             // reflection off the ground, then a small diffuse space
             ground[0].write(L); ground[1].write(R);
-            if (m == 0) { L += 0.30 * ground[0].read(173); R += 0.30 * ground[1].read(191); }
+            if (m == 0) { L += e.spec.exteriorGround * ground[0].read(173); R += e.spec.exteriorGround * ground[1].read(191); }
             double f[4], sum = 0;
             for (int i = 0; i < 4; ++i) { f[i] = fdLp[i].lp(fdn[i].read(fl[i])) * 0.80; sum += f[i]; }
             for (int i = 0; i < 4; ++i) fdn[i].write((i & 1 ? R : L) * 0.5 + f[i] - 0.5 * sum);
@@ -77,6 +89,13 @@ public:
             L = dcOut[0].hp(L); R = dcOut[1].hp(R);
             if(m==2 && eqActive) for(int i=0;i<8;++i) {
                 L=eq[0][i].run(L); R=eq[1][i].run(R);
+            }
+
+            if(m==0) {
+                if(exteriorActive) for(int i=0;i<8;++i) {
+                    L=exteriorEq[0][i].run(L); R=exteriorEq[1][i].run(R);
+                }
+                if(exteriorCutoff>0) { L=exteriorLp[0].run(L); R=exteriorLp[1].run(R); }
             }
 
             // A recorder's level control: idle stays audible, full throttle does not clip.
@@ -103,6 +122,9 @@ private:
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;
     double env = 0.0, gain = 0.3, wallCutoff = 620;
     bool eqActive=false; std::array<double,8> eqGains{}; Biquad eq[2][8];
+    double exteriorCutoff=0;
+    bool exteriorActive=false; std::array<double,8> exteriorGains{};
+    Biquad exteriorEq[2][8], exteriorLp[2];
     static double limit(double x) {                                           // clean to 0.6, then rounds off
         const double a = std::fabs(x);
         if (a <= 0.6) return x;

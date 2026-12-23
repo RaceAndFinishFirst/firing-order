@@ -125,3 +125,37 @@ with tempfile.TemporaryDirectory() as folder:
     with wave.open(str(output)) as f:
         assert f.getnframes()==25*48000 and f.getnchannels()==2
 print("NB1 intake restriction, VICS switching and synthetic race replay passed.")
+
+# The optional smoother exterior voicing must not change the underlying
+# engine, the existing profile, or the engine-bay/cabin microphone paths.
+with tempfile.TemporaryDirectory() as folder:
+    d=Path(folder)
+    original=root/"profiles"/"miata-nb1-spec-race.ini"
+    smooth=root/"profiles"/"miata-nb1-spec-race-smooth-exterior.ini"
+    def hold_pcm(profile,mic):
+        path=d/"hold.wav"
+        result=run("--profile",profile,"--hold",23,5500,1,mic,path,"0.5")
+        with wave.open(str(path)) as f:
+            pcm=f.readframes(f.getnframes())
+        metrics={k:float(v) for k,v in (x.split("=") for x in result.split() if "=" in x)}
+        return pcm,metrics
+    for mic in (0,1,2):
+        a,am=hold_pcm(original,mic)
+        b,bm=hold_pcm(smooth,mic)
+        assert (a!=b)==(mic==0)
+        for key in ("rpm","torque_nm","power_kw","map_ratio","vics_fraction","fault_cuts"):
+            assert am[key]==bm[key],key
+        assert bm["rms"]>0
+        if mic==0:
+            # Normalized first-difference energy approximates upper-frequency
+            # content without introducing external test dependencies.
+            import struct
+            def roughness(pcm):
+                samples=struct.unpack("<"+"h"*(len(pcm)//2),pcm)[::2]
+                return sum((x-y)**2 for x,y in zip(samples,samples[1:]))/sum(x*x for x in samples)
+            assert roughness(b)<roughness(a)
+    for bad in ("exterior_mechanical=-1","exterior_ground=0.9","exterior_wet=1","exterior_cutoff_hz=200","exterior_eq_db=0,1"):
+        invalid=d/"bad.ini"
+        invalid.write_text("base=Miata NB1 1.8\nname=Invalid\n"+bad+"\n")
+        run("--profile",invalid,"--list",ok=False)
+print("Exterior-only voicing, unchanged physics and unchanged cabin/engine-bay PCM passed.")
