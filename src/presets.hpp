@@ -285,5 +285,13 @@ static std::vector<EngineSpec> makeEngines() {
     add("Miata NB1 1.8", "1999-2000 US stock baseline (provisional)", [&](EngineSpec& s) { miata(s, false); });
     add("Miata NB2 1.8", "2001-2005 US stock VVT baseline (provisional)", [&](EngineSpec& s) { miata(s, true); });
 
+    // 1990-1993 1.6 reference: physical dimensions are nominal; acoustic
+    // geometry and engine breathing remain model calibration parameters.
+    add("Miata NA 1.6", "1990-1993 US stock baseline (provisional)", [&](EngineSpec& s) {
+        miata(s, false);
+        s.litres = 1.597; s.boreStroke=78.0/83.6; s.compression=9.4;
+        s.breath=1.4; s.ivc=575; s.friction=0.8;
+        s.mass=1040; s.tyreRadius=0.2835;
+    });
     return list;
 }

@@ -8,6 +8,7 @@ There are no third-party C++ dependencies.
 - `engine_spec.hpp`, `engine.hpp`, `presets.hpp`: definitions, combustion, torque, drivetrain.
 - `profiles.hpp`: strict text-based custom variants, based on any built-in.
 - `studio.hpp`, `auto_driver.hpp`, `wav.hpp`: microphone mix and automation/export.
+- `diagnostics.hpp`: fixed RPM dyno rendering, bounded offline CSV replay and optional corner-starvation simulation.
 - `audio.hpp`, `terminal.hpp`, `interactive.hpp`: native audio and terminal.
 - `control.hpp`, `cli.hpp`: local command/telemetry protocol and CLI.
 - `dashboard.py`: optional Python/Tk UI. It starts the same engine as a child process,

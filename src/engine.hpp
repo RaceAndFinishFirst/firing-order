@@ -38,6 +38,26 @@ public:
     void start()               { ignition = true; starter = 5.0; catchT = 0.45 + 0.5 * rng.uni(); }
     void warmStart()           { ignition = true; catchT = 0; omega = spec.idle * 2 * PI / 60; }
 
+    // Offline diagnostic input, not a real-time vehicle controller.
+    void setDrivenState(double r, double t, int g=0, double kmh=0,
+                        double lateralG=0, double fuelFraction=1) {
+        if (!externalDrive) {
+            ignition = true; catchT = starter = 0; holdRpm = true;
+            gasTarget = pedal = clampd(t,0,1); heat = 0.3+0.6*pedal;
+            automatic = shifting = false; tcHeld = tcCut = 0;
+            externalDrive = true;
+        }
+        omega = clampd(r,0,spec.redline*1.12)*2*PI/60;
+        setThrottle(t);
+        gear = std::max(0,std::min(g,spec.gears));
+        wheel = vel = std::max(0.0,kmh)/3.6;
+        slip = 0;
+        // Deliberately simplified: low fuel under strong lateral acceleration.
+        // Disabled unless the profile explicitly opts in; no actual tank geometry.
+        cornerTarget = spec.cornerStarvation * smooth01((std::fabs(lateralG)-0.35)/0.9)
+                      * smooth01((0.40-fuelFraction)/0.40);
+    }
+
     enum class Shift { Ok, AtEnd, TooFast };
     Shift shift(int dir) {
         if (spec.propeller) return Shift::AtEnd;
@@ -77,6 +97,7 @@ public:
         pedals();
         gearbox();
         controls();
+        if (externalDrive) cornerCut += (cornerTarget-cornerCut)*DT/(cornerTarget>cornerCut?0.20:0.65);
         const double dTheta = omega * DT;                               // crank radians this step
         thetaDeg += dTheta * (180 / PI);
         if (thetaDeg >= cycle) thetaDeg -= cycle;
@@ -147,7 +168,8 @@ private:
     bool   ignition = false;
     double catchT = 0, starter = 0, fuelCut = 0, limitHold = 0;
     bool   limiting = false, overrun = false, cutSpark = false;
-    bool   holdRpm = false;
+    bool   holdRpm = false, externalDrive = false;
+    double cornerTarget=0, cornerCut=0;
     // gearbox and clutch
     int    gear = 0, shiftFrom = 0, shiftTo = 0, queued = 0;
     bool   shifting = false, swapped = false, quick = false, locked = false, automatic = false, launchHold = false;
@@ -203,7 +225,7 @@ private:
         for (int i = 0; i < n; ++i) {
             Cylinder& c = cyls[i];
             c.s = spec.cyl[i];
-            c.trim = 1 + 0.012 * rng.bi();
+            c.trim = c.s.trim * (1 + 0.012 * rng.bi());
             c.V = volume(0); c.m = PATM * c.V / (RGAS * 400);
             const double Sr = 0.28 * pistonA * spec.breath;
             c.runner.init(spec.runnerLen * (1 + 0.008 * rng.bi()), Sr, cIn, rhoIn, 6500, 1.0, 0);   // no broadband loss: it would act as an air leak
@@ -316,6 +338,7 @@ private:
     void gearbox() {
         alpha += ((omega - lastOmega) / DT - alpha) * DT * 70; lastOmega = omega;          // crank acceleration
         want = pedal; cutSpark = false;
+        if (externalDrive) { launchHold=false; tcCut=tcHeld=0; return; }
         double biteTo = 1, open = 0.045, close = 0.12;
         launchHold = spec.launchEnabled && spec.crackle >= 0.3 && !spec.diesel && ignition && gear == 1 && !shifting
                      && brake > 0.35 && pedal > 0.75 && vel < 0.7;
@@ -435,8 +458,9 @@ private:
 
         // Manual simulated fuel/ignition faults. Separate RNG keeps the nominal
         // calibration deterministic; starvation worsens under load.
-        const double starving = starvation * (0.15 + 0.85 * thr);
-        if (ignition && catchT <= 0 && (starvation > 0 || misfire > 0)) {
+        const double combined = 1 - (1-starvation)*(1-cornerCut);
+        const double starving = combined * (0.15 + 0.85 * thr);
+        if (ignition && catchT <= 0 && (combined > 0 || misfire > 0)) {
             if (starving > 0 && faultRng.uni() < starving * 0.85) { ++faultCuts; return; }
             if (misfire > 0 && faultRng.uni() < misfire * 0.75) {
                 if (!spec.diesel) banks[c.s.bank].fuel += c.mf * 0.25;
@@ -757,7 +781,7 @@ private:
         if (spec.propeller) {
             const double wr = spec.redline * 0.97 * 2 * PI / 60;
             load = peakTorque * 0.92 * (omega / wr) * (omega / wr);
-        } else {
+        } else if (!externalDrive) {
             load = clutchTorque();
             stepCar(load * ratio(gear) * 0.94);
         }

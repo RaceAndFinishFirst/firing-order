@@ -17,6 +17,7 @@ public:
         if (samples > (UINT32_MAX - 36u - n) / 2u) { failed = true; return; }
         std::vector<unsigned char> b(samples * 2);
         for (size_t i = 0; i < samples; ++i) {
+            if (!std::isfinite(x[i])) { failed=true; return; }
             int v = static_cast<int>(std::lround(clampd(x[i], -1, 1) * 32767));
             b[2 * i] = static_cast<unsigned char>(v & 255); b[2 * i + 1] = static_cast<unsigned char>((v >> 8) & 255);
         }

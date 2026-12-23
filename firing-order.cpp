@@ -95,6 +95,7 @@
 #include "src/studio.hpp"
 #include "src/auto_driver.hpp"
 #include "src/wav.hpp"
+#include "src/diagnostics.hpp"
 #include "src/audio.hpp"
 #include "src/terminal.hpp"
 #include "src/interactive.hpp"

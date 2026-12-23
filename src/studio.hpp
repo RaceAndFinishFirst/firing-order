@@ -12,6 +12,8 @@ class Studio {
 public:
     std::atomic<int> mic{0};
     std::atomic<double> volume{0.8};
+    bool autoGain = true; // set before starting an offline render
+    double fixedGain = 0.24;
 
     Studio() {
         const double len[4] = {0.0297, 0.0371, 0.0411, 0.0437};
@@ -34,6 +36,17 @@ public:
 
     void render(Engine& e, float* out, int frames, double fade0 = 1, double fade1 = 1) {
         const int m = mic.load();
+        if (e.spec.cabinCutoff != wallCutoff) {
+            wallCutoff=e.spec.cabinCutoff; for(auto& w:wall) w.lowpass(wallCutoff,0.6,RATE);
+        }
+        if (e.spec.cabinEQ != eqGains) {
+            eqGains=e.spec.cabinEQ; eqActive=false;
+            const double hz[8]={125,200,315,500,800,1250,2000,3150};
+            for(int i=0;i<8;++i) {
+                if(eqGains[i]!=0) eqActive=true;
+                for(auto& channel:eq) channel[i].peaking(hz[i],1.15,eqGains[i],RATE);
+            }
+        }
         const double vol = volume.load();
         for (int n = 0; n < frames; ++n) {
             for (int k = 0; k < 2; ++k) {
@@ -50,8 +63,8 @@ public:
             if (m == 0)      { L = s[0] + 0.55 * s[2] + 0.8 * s[3]; R = s[1] + 0.55 * s[2] + 0.8 * s[3]; L += 0.6 * s[4]; R += 0.6 * s[4]; wet = 0.16; }
             else if (m == 1) { double x = 1.5 * s[2] + 2.6 * s[3] + 0.3 * s[4]; L = 0.45 * exLp[0].run(s[0]) + x; R = 0.45 * exLp[1].run(s[1]) + x; wet = 0.10; }
             else {
-                double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + 0.8 * s[4];
-                L = wall[0].run(s[0]) * 0.85 + 0.05 * s[0] + x; R = wall[1].run(s[1]) * 0.85 + 0.05 * s[1] + x;
+                double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + e.spec.cabinRoad * s[4];
+                L = wall[0].run(s[0]) * 0.85 + e.spec.cabinDirect * s[0] + x; R = wall[1].run(s[1]) * 0.85 + e.spec.cabinDirect * s[1] + x;
                 L += 0.9 * boom[0].run(L); R += 0.9 * boom[1].run(R); wet = 0.05;
             }
             // reflection off the ground, then a small diffuse space
@@ -62,6 +75,9 @@ public:
             for (int i = 0; i < 4; ++i) fdn[i].write((i & 1 ? R : L) * 0.5 + f[i] - 0.5 * sum);
             L += wet * (f[0] + f[2] - f[3]) * 1.4; R += wet * (f[1] + f[3] - f[2]) * 1.4;
             L = dcOut[0].hp(L); R = dcOut[1].hp(R);
+            if(m==2 && eqActive) for(int i=0;i<8;++i) {
+                L=eq[0][i].run(L); R=eq[1][i].run(R);
+            }
 
             // A recorder's level control: idle stays audible, full throttle does not clip.
             const double pk = 0.5 * (L * L + R * R);
@@ -70,7 +86,8 @@ public:
             const double g = std::pow(lvl / 0.9, -0.55) * 0.24;
             gain += 0.002 * (std::min(g, 1.6) - gain);
             const double fade = fade0 + (fade1 - fade0) * n / frames;
-            L *= gain * vol * fade * 1.15; R *= gain * vol * fade * 1.15;
+            const double mastering = autoGain ? gain : fixedGain;
+            L *= mastering * vol * fade * 1.15; R *= mastering * vol * fade * 1.15;
             out[2 * n]     = static_cast<float>(limit(L));
             out[2 * n + 1] = static_cast<float>(limit(R));
         }
@@ -84,7 +101,8 @@ private:
     double fl[4]{};
     OnePole fdLp[4], dcOut[2];
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;
-    double env = 0.0, gain = 0.3;
+    double env = 0.0, gain = 0.3, wallCutoff = 620;
+    bool eqActive=false; std::array<double,8> eqGains{}; Biquad eq[2][8];
     static double limit(double x) {                                           // clean to 0.6, then rounds off
         const double a = std::fabs(x);
         if (a <= 0.6) return x;
