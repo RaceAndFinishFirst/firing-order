@@ -48,6 +48,10 @@ struct EngineSpec {
     double cornerStarvation = 0; // optional replay-only lateral-G / fuel model
     double cabinCutoff = 620, cabinDirect = 0.05, cabinRoad = 0.8;
     std::array<double,8> cabinEQ{}; // calibrated post-mix bell gains, dB
+    // Optional outside microphone voicing; defaults preserve the original mix.
+    double exteriorMechanical = 0.8, exteriorGround = 0.30, exteriorWet = 0.16;
+    double exteriorCutoff = 0;
+    std::array<double,8> exteriorEQ{};
     double starvation = 0, misfire = 0, overrevHeadroom = 0; // simulation-only faults, disabled by default
     double crackle = 0.0;                        // pops on the overrun, 0..1
     double exLevel = 1, inLevel = 0.35, mechLevel = 0.18, gearWhine = 0;

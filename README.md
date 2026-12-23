@@ -147,6 +147,12 @@ the unrestricted comparison. Original built-in presets remain available.
 ./firing-order --profile profiles/miata-nb1-spec-race.ini --replay 23 examples/nb1-spec-synthetic-replay.csv nb1-race.wav 2
 ```
 
+For a less harsh outside recording, load
+[`miata-nb1-spec-race-smooth-exterior.ini`](profiles/miata-nb1-spec-race-smooth-exterior.ini).
+It reduces metallic/mechanical content, ground reflections and upper
+harmonics only at microphone 0. The original race profile and its cabin
+and engine-bay sound remain unchanged.
+
 Physical dimensions and class parameters are documented; acoustic settings
 are provisional. These profiles are neither measured sound matches nor
 certifications of real-world class eligibility.

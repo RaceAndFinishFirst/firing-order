@@ -137,3 +137,25 @@ Evaluate the same replay at microphone 0 (exterior) and 2 (cabin) before
 adjusting any sound settings. Real NB audio, measured load, and independently
 held-out reference recordings are still required to establish acoustic
 accuracy.
+
+### Optional smoother exterior perspective
+
+`miata-nb1-spec-race-smooth-exterior.ini` retains the complete race-physics
+configuration but applies an alternative exterior microphone mix. It is
+a listening-tuned variant, not a measured exhaust modification. Reduced
+ground reflections lessen comb-filter coloration as pitch changes; less
+mechanical sound and a gently reduced upper spectrum aim to round harsh
+transients while retaining the combustion cadence. All five keys affect
+only the exterior microphone; default values keep the original sound.
+
+- `exterior_mechanical`: mechanical contribution (0–1.5, default 0.8).
+- `exterior_ground`: delayed ground reflection (0–0.6, default 0.30).
+- `exterior_wet`: diffuse reflection contribution (0–0.4, default 0.16).
+- `exterior_cutoff_hz`: second-order low-pass frequency (500–12000 Hz;
+  zero bypasses the filter).
+- `exterior_eq_db`: eight bell-filter gains (-8 to +8 dB at the same
+  frequencies as the cabin EQ). All zeros bypass the EQ.
+
+Compare both profiles at microphone 0 using the same synthetic replay,
+then verify microphone 2 is unchanged. The tuning does not change the
+engine firing events, RPM trajectory, power, or fuel/ignition behavior.
