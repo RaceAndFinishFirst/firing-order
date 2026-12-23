@@ -11,6 +11,7 @@ struct Telemetry {
     bool running = false, limiter = false, shifting = false, clutchSlip = false, traction = false, launch = false;
     bool automatic = false, tcOn = true, overrev = false;
     unsigned faultCuts = 0;
+    double vicsFraction = 0;
 };
 
 class Engine {
@@ -85,7 +86,7 @@ public:
         t.running = ignition && rpm() > spec.idle * 0.5; t.limiter = limiting;
         t.shifting = shifting; t.clutchSlip = gear > 0 && !shifting && !locked && pedal > 0.03 && ignition;
         t.slip = slip; t.g = accel / 9.81; t.traction = tcCut > 0.08; t.launch = launchHold; t.automatic = automatic; t.tcOn = tcOn;
-        t.overrev = rpm() > spec.redline * 1.02; t.faultCuts = faultCuts;
+        t.overrev = rpm() > spec.redline * 1.02; t.faultCuts = faultCuts; t.vicsFraction = vicsFraction;
         return t;
     }
     double rpm() const { return omega * 60 / (2 * PI); }
@@ -158,7 +159,9 @@ private:
 
     double cycle = 720, norm = 1;             // shaft degrees per cycle; scale to 4-stroke degrees
     double Vd = 0, Vc = 0, crankR = 0, rodL = 0, pistonA = 0;
-    double Aex = 0, Ain = 0, Athr = 0, Vpl = 0;
+    double Aex = 0, Ain = 0, Athr = 0, Vpl = 0, restrictorArea = 0;
+    double vicsFraction = 0;
+    bool vicsOpen = false;
 
     double omega = 0, thetaDeg = 0;
     double pedal = 0, thr = 0, thrLP = 0, idleTrim = 0.02, idleAir = 0, idleSpark = 1, rateLP = 0, lastRpm = 0, brake = 0;
@@ -213,6 +216,7 @@ private:
         Athr = 0.085 * pistonA * breathers * spec.breath * std::pow(std::max(1.0, 4.0 / breathers), 0.7);
         if (spec.kind == Kind::TwoStroke) Athr *= 1.4;
         Vpl = spec.plenum * 1e-3;
+        restrictorArea = spec.restrictorCd * PI / 4 * std::pow(spec.intakeRestrictorMm * 1e-3, 2);
 
         const double cEx = 575, rhoEx = 0.40, cIn = 345, rhoIn = 1.19;
 
@@ -642,10 +646,27 @@ private:
         duct.arrive(1.0);
         // The duct's engine end is at the throttle, its far end is the open inlet.
         const double open = spec.diesel ? 1.0 : std::min(1.0, 0.0004 + idleAir + std::pow(thr, 1.7));
+        double volume = Vpl;
+        if (spec.vicsSwitchRpm > 0) {
+            // The switched resonance chamber is approximated as additional
+            // acoustic compliance. Hysteresis and a short actuator response
+            // avoid discontinuities; this is not measured manifold geometry.
+            if (rpm() >= spec.vicsSwitchRpm + 50) vicsOpen = true;
+            if (rpm() <= spec.vicsSwitchRpm - 50) vicsOpen = false;
+            vicsFraction += ((vicsOpen ? 1.0 : 0.0) - vicsFraction) * DT / 0.08;
+            volume += vicsFraction * spec.vicsExtraLitres * 1e-3;
+        }
+        double area = Athr * open;
+        if (restrictorArea > 0) {
+            // Two serial orifice losses: pressure drop is proportional to
+            // U^2 / A^2. The equivalent effective area is load dependent.
+            const double ratio = area / restrictorArea;
+            area /= std::sqrt(1 + ratio * ratio);
+        }
         double Ud = 0;
-        const double md = valveFlow(pPlenum, 320, Vpl, PATM + boost + 2 * duct.outB, 310, duct.Z, Athr * open, Ud);
+        const double md = valveFlow(pPlenum, 320, volume, PATM + boost + 2 * duct.outB, 310, duct.Z, area, Ud);
         const double Pup = md >= 0 ? pPlenum : PATM + boost + 2 * duct.outB;
-        pPlenum += 1.4 * DT / Vpl * (runnerFlow * pPlenum - md / std::max(1e-3, Pup) * RGAS * 312 * Pup);
+        pPlenum += 1.4 * DT / volume * (runnerFlow * pPlenum - md / std::max(1e-3, Pup) * RGAS * 312 * Pup);
         if (omega < 5) pPlenum += (PATM - pPlenum) * DT * 3;
         pPlenum = clampd(pPlenum, 0.12 * PATM, 6 * PATM);
         throttleFlow += 0.02 * (-md - throttleFlow);

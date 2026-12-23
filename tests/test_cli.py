@@ -91,3 +91,37 @@ with tempfile.TemporaryDirectory() as folder:
     for file in ("miata-na-1992-track.ini","miata-na-wot-calibration.ini","miata-nb1-calibration.ini"):
         assert len(run("--profile",root/"profiles"/file,"--list-tsv").splitlines())==23
 print("Fixed RPM, geometry/profile overrides, replay validation and corner-starvation checks passed.")
+
+# NB1 intake: only opt-in profiles change the original engine. Compare identical
+# combustion settings with and without the restrictor at matching RPM and load.
+with tempfile.TemporaryDirectory() as folder:
+    d=Path(folder)
+    stock=root/"profiles"/"miata-nb1-stock-physics.ini"
+    race=root/"profiles"/"miata-nb1-spec-race.ini"
+    def hold(profile,rpm,throttle=1):
+        summary=run("--profile",profile,"--hold",23,rpm,throttle,2,d/"nb1.wav","0.5")
+        return {k:float(v) for k,v in (part.split("=") for part in summary.split() if "=" in part)}
+    low=hold(stock,5000)
+    high=hold(stock,6500)
+    restricted=hold(race,6500)
+    assert low["vics_fraction"]<0.01 and high["vics_fraction"]>0.99
+    assert restricted["vics_fraction"]>0.99
+    assert 95<high["power_kw"]<110  # simulation envelope, not measured dyno
+    assert 0.7<restricted["map_ratio"]<high["map_ratio"]-0.03
+    assert 0.75*high["power_kw"]<restricted["power_kw"]<0.98*high["power_kw"]
+    # Isolate the restrictor from the race exhaust settings for part-load check.
+    restrict=d/"restrict-only.ini"
+    restrict.write_text(stock.read_text()+"\nintake_restrictor_mm=38\n")
+    low1,low2=hold(stock,3500,0.15),hold(restrict,3500,0.15)
+    assert abs(low1["map_ratio"]-low2["map_ratio"])<0.02
+    for bad in ("intake_restrictor_mm=1","intake_restrictor_mm=90","restrictor_cd=0.1",
+                "vics_switch_rpm=5250","vics_extra_litres=0.6",
+                "vics_switch_rpm=8000\nvics_extra_litres=0.6"):
+        invalid=d/"bad.ini"
+        invalid.write_text("base=Miata NB1 1.8\nname=Invalid\n"+bad+"\n")
+        run("--profile",invalid,"--list",ok=False)
+    output=d/"nb1-replay.wav"
+    run("--profile",race,"--replay",23,root/"examples"/"nb1-spec-synthetic-replay.csv",output,2)
+    with wave.open(str(output)) as f:
+        assert f.getnframes()==25*48000 and f.getnchannels()==2
+print("NB1 intake restriction, VICS switching and synthetic race replay passed.")

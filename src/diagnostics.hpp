@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-// Offline, deterministic measurement/replay. No audio files or telemetry are bundled.
+// Offline, deterministic measurement/replay. No recorded audio or measured telemetry is bundled.
 static bool holdRender(const EngineSpec& spec, double rpm, double throttle, int mic,
                        const std::string& path, double seconds, bool fixedGain) {
     Engine e(spec); Studio st; WavWriter w;
@@ -13,20 +13,21 @@ static bool holdRender(const EngineSpec& spec, double rpm, double throttle, int 
     for(int i=0;i<RATE/block;++i) st.render(e,buf,block);
     if(!w.open(path)) { std::cerr<<"Cannot write WAV\n"; return false; }
     long frames=static_cast<long>(seconds*RATE);
-    double torque=0, aud=0;
+    double torque=0, aud=0, map=0;
     for(long done=0;done<frames;) {
         int n=static_cast<int>(std::min<long>(block,frames-done));
         st.render(e,buf,n);
         w.write(buf,n*2);
-        torque+=e.telemetry().nm*n;
+        const auto sample=e.telemetry();
+        torque+=sample.nm*n; map+=sample.map*n;
         for(int j=0;j<2*n;++j) aud+=buf[j]*buf[j];
         done+=n;
     }
-    torque/=frames;
+    torque/=frames; map/=frames;
     const auto t=e.telemetry();
-    if(!w.close()||!std::isfinite(torque)||!std::isfinite(aud)) return false;
-    std::printf("HOLD rpm=%.0f throttle=%.3f torque_nm=%.3f power_kw=%.3f rms=%.6f fault_cuts=%u\n",
-                rpm,throttle,torque,torque*rpm*2*PI/60/1000,std::sqrt(aud/(frames*2)),t.faultCuts);
+    if(!w.close()||!std::isfinite(torque)||!std::isfinite(aud)||!std::isfinite(map)) return false;
+    std::printf("HOLD rpm=%.0f throttle=%.3f torque_nm=%.3f power_kw=%.3f rms=%.6f map_ratio=%.4f vics_fraction=%.3f fault_cuts=%u\n",
+                rpm,throttle,torque,torque*rpm*2*PI/60/1000,std::sqrt(aud/(frames*2)),map,t.vicsFraction,t.faultCuts);
     return true;
 }
 
