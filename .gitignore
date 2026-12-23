@@ -8,3 +8,7 @@
 .vs/
 .vscode/
 .DS_Store
+
+# Optional MCP development
+/.venv-mcp/
+__pycache__/

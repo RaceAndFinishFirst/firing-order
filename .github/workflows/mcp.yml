@@ -1,0 +1,46 @@
+name: MCP integration
+
+on:
+  pull_request:
+    paths:
+      - 'integrations/mcp/**'
+      - 'firing-order.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/mcp.yml'
+  push:
+    branches: [main, 'feature/firing-order-mcp']
+    paths:
+      - 'integrations/mcp/**'
+      - 'firing-order.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/mcp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, binary: build/firing-order }
+          - { os: macos-latest, binary: build/firing-order }
+          - { os: windows-latest, binary: build/Release/firing-order.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build original C++ engine
+        run: |
+          cmake -S . -B build
+          cmake --build build --config Release
+      - name: Install optional MCP dependency
+        run: python -m pip install -r integrations/mcp/requirements.txt
+      - name: Test MCP with real executable
+        env:
+          FIRING_ORDER_BINARY: ${{ github.workspace }}/${{ matrix.binary }}
+        run: python -m unittest discover -s integrations/mcp/tests -v

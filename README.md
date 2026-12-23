@@ -98,6 +98,13 @@ Copy an entry in `makeEngines()` in `firing-order.cpp` and change the numbers: f
 
 Claude Opus 5.6 wrote and tested the code from my prompts and feedback. It can't hear, so it tuned the sound by measuring it: harmonics, idle speed, rev times and noise.
 
+## Optional MCP integration
+
+A local [Firing Order MCP adapter](integrations/mcp/README.md) lets compatible
+AI clients discover engines, render WAVs with optional telemetry, and inspect
+basic audio measurements. It is an experimental, separately installed Python
+integration and is not needed to build or run the C++ program.
+
 ## Licence
 
 [MIT](LICENSE)

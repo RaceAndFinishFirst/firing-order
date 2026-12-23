@@ -1,0 +1,2 @@
+# Official Python MCP SDK v1 API. Tested with 1.29.0.
+mcp>=1.29,<2
