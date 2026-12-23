@@ -18,8 +18,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux,   os: ubuntu-latest,  file: build/firing-order }
-          - { name: macos,   os: macos-latest,   file: build/firing-order }
+          # Build on the older runner to target older Linux distributions.
+          - { name: linux,   os: ubuntu-22.04,   file: build/firing-order }
+          # One universal binary targeting macOS 11+ on both architectures.
+          - { name: macos,   os: macos-latest,   file: build/firing-order, args: '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' }
           - { name: windows, os: windows-latest, file: build/Release/firing-order.exe }
     steps:
       - uses: actions/checkout@v7
@@ -27,8 +29,9 @@ jobs:
         with:
           python-version: "3.13"
       - name: Build
+        shell: bash
         run: |
-          cmake -S . -B build
+          cmake -S . -B build ${{ matrix.args }}
           cmake --build build --config Release
       - name: Test all engines
         run: ctest --test-dir build -C Release --output-on-failure --verbose
