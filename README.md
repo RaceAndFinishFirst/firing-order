@@ -2,9 +2,32 @@
 
 Twenty-two built-in engines you can drive from your terminal. Every sound is simulated live in C++, with no audio samples and no third-party libraries.
 
-![The dashboard with the Exotic V10 at 8,400 rpm](media/screenshot.png)
+![Upstream simulator terminal dashboard](media/screenshot.png)
 
-**[Watch the demo with sound](media/demo.mp4)** (68 seconds)
+**Original project demo** (78 seconds; enable audio):
+
+https://github.com/user-attachments/assets/74216b72-36c0-47c5-95ef-14dddc2c9f09
+
+The upstream demo shows the original simulator rather than the fork's newer
+Miata profiles and dashboard.
+
+## Download / compatibility targets
+
+The [fork's releases](https://github.com/RaceAndFinishFirst/firing-order/releases)
+are separate from the [original project's releases](https://github.com/Meenic/firing-order/releases).
+Until a tested fork release is published, [build the fork from source](#build)
+to use the Miata and calibration features. The upstream build is not a
+substitute for the fork.
+
+The integrated packaging configuration targets:
+
+- **Windows:** 64-bit Intel or AMD; no signed installer is supplied.
+- **macOS:** a universal binary for Apple Silicon and Intel, macOS 11 or later.
+- **Linux:** x86-64, targeting Ubuntu 22.04 / Debian 12 or newer; live audio
+  uses ALSA (`libasound.so.2`).
+
+These are build targets, not verified compatibility claims for this fork.
+Check the origin of downloaded executables before running them.
 
 ## How it makes sound
 
@@ -70,7 +93,11 @@ In the program's folder, run `./firing-order` (just `firing-order` in the Window
 
 **The g-meter** fills to the right when the car speeds up and to the left when it brakes.
 
-**On Linux and macOS**, use a terminal that reports key releases, such as kitty, Ghostty, WezTerm or foot. Others work, but the pedals are less precise and you can't hold two at once.
+**On Linux and macOS**, use a terminal that reports key releases, such as
+kitty, Ghostty or foot. For WezTerm, set
+[`config.enable_kitty_keyboard = true`](https://wezterm.org/config/lua/config/enable_kitty_keyboard.html).
+Other terminals have less precise pedal control and cannot reliably handle
+simultaneous inputs such as launch control.
 
 ## Write sound files
 
@@ -161,7 +188,11 @@ See [calibration sources and next steps](docs/miata-calibration.md) and
 
 ## How it was made
 
-Claude Opus 5.6 wrote and tested the code from my prompts and feedback. It can't hear, so it tuned the sound by measuring it: harmonics, idle speed, rev times and noise.
+The original [Meenic/firing-order](https://github.com/Meenic/firing-order)
+simulator was built and tested with AI-assisted development and quantitative
+sound measurements. This fork adds the modular engine studio, Mazda Miata
+profiles, diagnostics, configurable effects and regression tests; see
+[upstream integration history](docs/upstream-integration.md).
 
 ## Licence
 
