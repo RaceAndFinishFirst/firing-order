@@ -23,6 +23,34 @@ static bool numbers(const std::string& value, std::vector<double>& out, double l
     }
     return !out.empty();
 }
+// The dashboard and native protocol use the same bounded sound fields.
+struct SoundField { const char* key; double EngineSpec::*member; double lo,hi; };
+static constexpr SoundField soundFields[] = {
+    {"exhaust_level",&EngineSpec::exLevel,0,2},
+    {"intake_level",&EngineSpec::inLevel,0,2},
+    {"mechanical_level",&EngineSpec::mechLevel,0,2},
+    {"exterior_mechanical",&EngineSpec::exteriorMechanical,0,1.5},
+    {"exterior_ground",&EngineSpec::exteriorGround,0,0.6},
+    {"exterior_wet",&EngineSpec::exteriorWet,0,0.4},
+    {"exterior_cutoff_hz",&EngineSpec::exteriorCutoff,0,12000},
+};
+static bool setSoundField(EngineSpec& spec,const std::string& key,const std::string& value) {
+    for(const auto& f:soundFields) if(key==f.key) {
+        double x;
+        if(!number(value,x,f.lo,f.hi)||(key=="exterior_cutoff_hz"&&x>0&&x<500)) return false;
+        spec.*(f.member)=x; return true;
+    }
+    return false;
+}
+static std::string soundSettings(const EngineSpec& spec) {
+    std::ostringstream o;
+    o<<"SOUND";
+    for(const auto& f:soundFields) o<<' '<<f.key<<'='<<spec.*(f.member);
+    return o.str();
+}
+static void resetSoundFields(EngineSpec& dest,const EngineSpec& base) {
+    for(const auto& f:soundFields) dest.*(f.member)=base.*(f.member);
+}
 static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs, std::string& error) {
     std::ifstream f(path);
     if (!f) { error = "Cannot open profile: " + path; return false; }
@@ -59,6 +87,12 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
                 return fail("name must use 1-48 letters, numbers, spaces, underscores or hyphens");
             s.name = v; continue;
         }
+        bool isSound=false;
+        for(const auto& f:soundFields) if(k==f.key) { isSound=true; break; }
+        if(isSound) {
+            if(!setSoundField(s,k,v)) return fail("invalid or out-of-range "+k);
+            continue;
+        }
         double* dest = nullptr; double lo = 0, hi = 0;
         if (k == "idle") { dest = &s.idle; lo = 500; hi = 2500; }
         else if (k == "redline") { dest = &s.redline; lo = 2000; hi = 12000; }
@@ -84,10 +118,6 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         else if (k == "vics_switch_rpm") { dest = &s.vicsSwitchRpm; lo = 0; hi = 12000; }
         else if (k == "vics_extra_litres") { dest = &s.vicsExtraLitres; lo = 0; hi = 3; }
         else if (k == "corner_starvation") { dest = &s.cornerStarvation; lo = 0; hi = 1; }
-        else if (k == "exterior_mechanical") { dest = &s.exteriorMechanical; lo = 0; hi = 1.5; }
-        else if (k == "exterior_ground") { dest = &s.exteriorGround; lo = 0; hi = 0.6; }
-        else if (k == "exterior_wet") { dest = &s.exteriorWet; lo = 0; hi = 0.4; }
-        else if (k == "exterior_cutoff_hz") { dest = &s.exteriorCutoff; lo = 0; hi = 12000; }
         else if (k == "cabin_eq_db" || k == "exterior_eq_db") {
             std::vector<double> x; if(!numbers(v,x,-8,8)||x.size()!=s.cabinEQ.size())
                 return fail("expected 8 microphone EQ gains (-8 to +8 dB)");
@@ -124,9 +154,6 @@ static bool loadProfile(const std::string& path, std::vector<EngineSpec>& specs,
         }
         else if (k == "mass") { dest = &s.mass; lo = 100; hi = 25000; }
         else if (k == "inertia") { dest = &s.inertia; lo = 0.01; hi = 12; }
-        else if (k == "exhaust_level") { dest = &s.exLevel; lo = 0; hi = 2; }
-        else if (k == "intake_level") { dest = &s.inLevel; lo = 0; hi = 2; }
-        else if (k == "mechanical_level") { dest = &s.mechLevel; lo = 0; hi = 2; }
         else if (k == "gear_whine") { dest = &s.gearWhine; lo = 0; hi = 1.5; }
         else if (k == "fuel_starvation") { dest = &s.starvation; lo = 0; hi = 1; }
         else if (k == "misfire") { dest = &s.misfire; lo = 0; hi = 1; }

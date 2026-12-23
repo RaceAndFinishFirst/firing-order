@@ -31,19 +31,37 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          cmake -S . -B build ${{ matrix.args }}
+          cmake -S . -B build -DFIRING_ORDER_REQUIRE_PYTHON_TESTS=ON ${{ matrix.args }}
           cmake --build build --config Release
       - name: Test all engines
         run: ctest --test-dir build -C Release --output-on-failure --verbose
+      - name: Verify macOS universal slices
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          lipo -verify_arch arm64 x86_64 build/firing-order
+      - name: Verify release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          test "$("${{ matrix.file }}" --version)" = "firing-order ${GITHUB_REF_NAME#v}"
       - name: Package
         shell: bash
         run: |
           mkdir dist
-          cp "${{ matrix.file }}" LICENSE README.md dashboard.py dist/
+          cp "${{ matrix.file }}" LICENSE README.md dashboard.py dashboard_model.py dist/
           cp -r profiles docs examples dist/
           tar -czf "firing-order-${{ matrix.name }}.tar.gz" -C dist .
           if [ "${{ matrix.name }}" = windows ]; then
             7z a firing-order-windows.zip ./dist/* && rm firing-order-windows.tar.gz
+          fi
+      - name: Smoke test packaged files
+        shell: bash
+        run: |
+          if [ "${{ matrix.name }}" = windows ]; then
+            python tests/test_package.py firing-order-windows.zip
+          else
+            python tests/test_package.py "firing-order-${{ matrix.name }}.tar.gz"
           fi
       - uses: actions/upload-artifact@v7
         with:
@@ -51,9 +69,25 @@ jobs:
           path: firing-order-${{ matrix.name }}.*
           if-no-files-found: error
 
+  macos-intel-smoke:
+    # Test the same universal artifact on an actual Intel runner, not just lipo.
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: firing-order-macos
+          path: dist
+      - name: Run Intel package smoke tests
+        run: python tests/test_package.py dist/firing-order-macos.tar.gz
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, macos-intel-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write

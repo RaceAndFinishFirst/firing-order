@@ -159,3 +159,19 @@ only the exterior microphone; default values keep the original sound.
 Compare both profiles at microphone 0 using the same synthetic replay,
 then verify microphone 2 is unchanged. The tuning does not change the
 engine firing events, RPM trajectory, power, or fuel/ignition behavior.
+
+## NB1 listening iteration
+
+The NB1 comparison replay now uses sample-rate crank speed interpolation
+within each 2 ms segment, with exact interpolated end RPM. This avoids
+tiny commanded RPM steps between blocks; throttle, gear and prescribed
+speed semantics remain unchanged. It does not alter the original
+free-driving dynamics or the fixed-RPM diagnostic.
+
+The dashboard defaults to the race smooth-exterior profile and cabin
+microphone. The live mixer controls the signal levels, exterior reflections
+and low-pass cutoff, while leaving the physical calibration, exhaust
+geometry, and the existing microphone EQ curves intact. A saved tuned
+copy contains the original physical configuration plus explicit current
+sound and fault settings. Acoustic realism remains a listening judgment;
+no independent NB reference recording was available.

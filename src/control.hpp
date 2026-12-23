@@ -19,12 +19,20 @@ static int runControl(const EngineSpec& spec, bool headless) {
     while (std::getline(std::cin,line)) {
         if (line == "quit") break;
         if (line.size() > 128) { std::cout << "ERR command too long" << std::endl; continue; }
-        std::istringstream input(line); std::string cmd, arg, extra; input >> cmd >> arg >> extra;
+        std::istringstream input(line); std::string cmd, arg, extra, surplus; input >> cmd >> arg >> extra >> surplus;
         double x = 0;
         std::string reply = "OK";
         {
             std::lock_guard<std::mutex> lock(mx);
-            if (!extra.empty()) reply = "ERR too many arguments";
+            if (!surplus.empty()) reply="ERR too many arguments";
+            else if(cmd=="sound" && !arg.empty() && !extra.empty()) {
+                if(!setSoundField(engine.spec,arg,extra)) reply="ERR invalid sound setting";
+            } else if (!extra.empty()) reply="ERR too many arguments";
+            else if(cmd=="sound-settings" && arg.empty()) reply=soundSettings(engine.spec);
+            else if(cmd=="reset-sound" && arg.empty()) { resetSoundFields(engine.spec,spec); reply=soundSettings(engine.spec); }
+            else if(cmd=="clear-faults" && arg.empty()) {
+                engine.setStarvation(0); engine.setMisfire(0); engine.setOverrev(0);
+            }
             else if (cmd == "status" && arg.empty()) {
                 const auto t = engine.telemetry();
                 std::ostringstream o;

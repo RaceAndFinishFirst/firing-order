@@ -126,15 +126,27 @@ For a new cylinder layout edit `src/presets.hpp`.
 
 ## Optional graphical dashboard
 
-After building, run `python dashboard.py` (Python 3 with Tkinter required).
-Or use `python dashboard.py --binary /path/to/firing-order`. The dashboard
-controls the real C++ sound engine via a local child process and offers
-engine selection, live RPM / gear / speed / power telemetry, throttle,
-brake, clutch, gearbox, ignition, microphone and volume, editable custom
-variant templates, WAV export, and simulation-only fuel starvation,
-misfires and over-rev effects. Fault settings are off by default for stock
-presets. Street, track and worn templates are starting points, not
-measurements. Desktop display and live audio devices are required.
+After building, run `python dashboard.py` (Python 3 with Tkinter required),
+or `python dashboard.py --binary /path/to/firing-order`. On launch, the
+NB1 Spec Race smooth-exterior variant and cabin microphone are selected.
+Other NB1 variants are one click away; choose **All built-in engines** for
+the original full engine roster. Custom INI profiles can still be loaded.
+
+- **Drive**: throttle, brake, clutch, gearbox, ignition and automatic demo.
+- **Sound**: select the microphone and adjust live exhaust, intake, mechanical,
+  outside reflections and low-pass filter. Reset to the selected variant.
+- **Effects**: adjust simulation-only fuel starvation, misfire and bounded
+  over-rev; clear the applied effects with one button.
+- **Save tuned copy**: preserves the active profile's restrictor, drivetrain,
+  acoustic EQ and other physical settings while saving live controls.
+- **Advanced profile**: edit the complete profile and validate before saving.
+- **Export comparison WAV**: uses the current mixer and effects. NB1 exports
+  render the same 25-second synthetic geared comparison sequence used in
+  calibration; other engines render an automatic demo.
+
+Desktop display and live audio devices are required for the driving UI.
+The headless engine and validated export do not require an audio device.
+See [v1.2 release readiness](docs/release-v1.2.md).
 
 ## Offline calibration and telemetry replay
 
@@ -154,7 +166,9 @@ The underlying sample limiter remains active.
 replay-only starvation if the profile turns on `corner_starvation`.
 Time starts at zero (seconds), strictly increases, and adjacent rows may be
 at most one second apart. RPM, throttle, speed and optional fuel/G data are
-interpolated, gear is held until the next row. This prescribes RPM and
+interpolated, gear is held until the next row. Crank speed now ramps at the
+simulation sample rate across each short replay block rather than stepping
+in 2 ms increments. This prescribes RPM and
 vehicle speed rather than predicting them from the engine. Never confuse
 synthetic telemetry with measured vehicle logs.
 

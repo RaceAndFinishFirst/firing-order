@@ -42,6 +42,7 @@ static int usage(int code) {
               "  --replay N CSV WAV [mic] [fixed]     telemetry render\n"
               "  --test [N]                            check all engines or one\n"
               "  --control N                           local dashboard protocol\n"
+              "  --sound-settings N                    list live mixer values\n"
               "  --version");
     return code;
 }
@@ -106,6 +107,10 @@ int main(int argc, char** argv) {
         if(n<0||(remaining>=4&&(!number(argv[a+3],m,0,2)||std::floor(m)!=m))||
            (remaining==5&&std::string(argv[a+4])!="fixed")) return invalid();
         return replayRender(specs[n],argv[a+1],argv[a+2],static_cast<int>(m),remaining==5)?0:1;
+    }
+    if (cmd=="--sound-settings" && remaining==1) {
+        int n=engineIndex(argv[a]); if(n<0) return invalid();
+        std::cout<<soundSettings(specs[n])<<'\n'; return 0;
     }
     if (cmd == "--test" && remaining==0) return selfTest(specs);
     if (cmd == "--test" && remaining==1) { int n=engineIndex(argv[a]); return n<0?invalid():selfTest({specs[n]}); }

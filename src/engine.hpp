@@ -41,7 +41,7 @@ public:
 
     // Offline diagnostic input, not a real-time vehicle controller.
     void setDrivenState(double r, double t, int g=0, double kmh=0,
-                        double lateralG=0, double fuelFraction=1) {
+                        double lateralG=0, double fuelFraction=1, double rpmPerSecond=0) {
         if (!externalDrive) {
             ignition = true; catchT = starter = 0; holdRpm = true;
             gasTarget = pedal = clampd(t,0,1); heat = 0.3+0.6*pedal;
@@ -49,6 +49,7 @@ public:
             externalDrive = true;
         }
         omega = clampd(r,0,spec.redline*1.12)*2*PI/60;
+        drivenOmegaSlope = rpmPerSecond*2*PI/60;
         setThrottle(t);
         gear = std::max(0,std::min(g,spec.gears));
         wheel = vel = std::max(0.0,kmh)/3.6;
@@ -172,7 +173,7 @@ private:
     double catchT = 0, starter = 0, fuelCut = 0, limitHold = 0;
     bool   limiting = false, overrun = false, cutSpark = false;
     bool   holdRpm = false, externalDrive = false;
-    double cornerTarget=0, cornerCut=0;
+    double cornerTarget=0, cornerCut=0, drivenOmegaSlope=0;
     // gearbox and clutch
     int    gear = 0, shiftFrom = 0, shiftTo = 0, queued = 0;
     bool   shifting = false, swapped = false, quick = false, locked = false, automatic = false, launchHold = false;
@@ -807,6 +808,8 @@ private:
             stepCar(load * ratio(gear) * 0.94);
         }
         if (!holdRpm) omega = std::max(0.0, omega + (T - load) / spec.inertia * DT);
+        else if(externalDrive && drivenOmegaSlope!=0)
+            omega = clampd(omega + drivenOmegaSlope*DT,0,spec.redline*1.12*2*PI/60);
     }
 
     // The clutch is a friction plate in series with a springy driveline. It locks once both

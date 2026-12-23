@@ -75,19 +75,28 @@ static bool replayRender(const EngineSpec& spec,const std::string& input,
     e.setDrivenState(f[0].rpm,f[0].throttle,f[0].gear,f[0].speed,f[0].lateral,f[0].fuel);
     for(int n=0;n<RATE/96;++n) st.render(e,buf,96);
     if(!w.open(output)) { std::cerr<<"Cannot write replay WAV\n";return false; }
-    double peak=0;
+    double peak=e.rpm();
     for(long n=0;n<total;) {
         const double time=static_cast<double>(n)/RATE;
         while(j+1<f.size()-1 && f[j+1].time<=time) ++j;
         const auto& a=f[j]; const auto& b=f[j+1];
         const double u=clampd((time-a.time)/(b.time-a.time),0,1);
         auto lerp=[&](double x,double y){return x+(y-x)*u;};
-        e.setDrivenState(lerp(a.rpm,b.rpm),lerp(a.throttle,b.throttle),a.gear,
-                         lerp(a.speed,b.speed),lerp(a.lateral,b.lateral),lerp(a.fuel,b.fuel));
-        const int count=static_cast<int>(std::min<long>(96,total-n)); // update every 2 ms
+        const int count=static_cast<int>(std::min<long>(96,total-n)); // update other inputs every 2 ms
+        const double endTime=static_cast<double>(n+count)/RATE;
+        size_t next=j;
+        while(next+1<f.size()-1 && f[next+1].time<=endTime) ++next;
+        const double endFraction=clampd((endTime-f[next].time)/(f[next+1].time-f[next].time),0,1);
+        const double startRpm=lerp(a.rpm,b.rpm);
+        const double endRpm=f[next].rpm+(f[next+1].rpm-f[next].rpm)*endFraction;
+        // Linear crank speed within each block avoids tiny speed steps in the
+        // generated exhaust cadence, without changing the telemetry trajectory.
+        const double slope=(endRpm-startRpm)*RATE/count;
+        e.setDrivenState(startRpm,lerp(a.throttle,b.throttle),a.gear,
+                         lerp(a.speed,b.speed),lerp(a.lateral,b.lateral),lerp(a.fuel,b.fuel),slope);
         st.render(e,buf,count);
         w.write(buf,count*2); n+=count;
-        peak=std::max(peak,e.rpm());
+        peak=std::max(peak,std::max(startRpm,endRpm));
     }
     if(!w.close()) return false;
     std::printf("REPLAY frames=%ld peak_rpm=%.0f fault_cuts=%u\n",total,peak,e.telemetry().faultCuts);
